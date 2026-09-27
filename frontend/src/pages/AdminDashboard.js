@@ -206,8 +206,8 @@ const AdminDashboard = () => {
     if (!userFormData.last_name.trim()) nextErrors.last_name = 'Last name is required';
     if (!userFormData.email.trim()) nextErrors.email = 'Email is required';
     if (!userFormData.password) nextErrors.password = 'Password is required';
-    if (userFormData.password && userFormData.password.length < 8) {
-      nextErrors.password = 'Password must be at least 8 characters';
+    if (userFormData.password && !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d@$!%*?&]{8,}$/.test(userFormData.password)) {
+      nextErrors.password = 'Use at least 8 characters with uppercase, lowercase, and a number';
     }
     if (userFormData.password !== userFormData.confirm_password) {
       nextErrors.confirm_password = 'Passwords do not match';
@@ -271,7 +271,7 @@ const AdminDashboard = () => {
         department: userFormData.department.trim()
       });
 
-      toast.success('User registered');
+      toast.success('User created in Supabase and the app');
       closeUserModal();
       fetchDashboardData();
     } catch (error) {
@@ -836,9 +836,9 @@ const AdminDashboard = () => {
           <div className="bg-white rounded-lg shadow-xl max-w-xl w-full max-h-full overflow-y-auto">
             <div className="flex items-center justify-between p-6 border-b border-gray-200">
               <div>
-                <h3 className="text-xl font-bold text-gray-900">Register User</h3>
+                <h3 className="text-xl font-bold text-gray-900">Add User</h3>
                 <p className="text-sm text-gray-600 mt-1">
-                  Create a user account that can log in and submit requirements.
+                  Creates a confirmed Supabase login and the matching app account.
                 </p>
               </div>
               <button
@@ -988,7 +988,7 @@ const AdminDashboard = () => {
                   className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition disabled:opacity-50"
                 >
                   <FiUserPlus size={16} />
-                  {saving ? 'Registering...' : 'Register User'}
+                  {saving ? 'Creating account...' : 'Create User'}
                 </button>
               </div>
             </form>

@@ -146,6 +146,7 @@ file-management-system/
    - Database credentials
    - JWT secret
    - `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for login verification
+   - `SUPABASE_SERVICE_ROLE_KEY` from Supabase project API keys to create Auth users from the admin dashboard. Keep this secret only in the backend `.env`.
    - Email settings (optional)
 
 4. **Initialize database**
@@ -181,10 +182,9 @@ file-management-system/
    cp .env.example .env
    ```
    Set `REACT_APP_API_URL`, `REACT_APP_SUPABASE_URL`, and `REACT_APP_SUPABASE_PUBLISHABLE_KEY`.
-   Add each person who needs access to Supabase Authentication and to the application `users`
-   table with the same email address. The application profile and role remain in MySQL; a
-   Supabase login without a matching active MySQL user is denied. Confirm the Supabase user
-   email before signing in if email confirmation is enabled.
+   Admins can add accounts from the admin dashboard; the backend creates a confirmed Supabase
+   Auth user and matching MySQL profile. Existing active MySQL profiles with the same email are
+   reused, preserving their role. Never put the backend service-role key in the frontend.
 
 4. **Start development server**
    ```bash

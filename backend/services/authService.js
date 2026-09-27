@@ -2,7 +2,6 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 const { validateEmail, validatePassword } = require('../utils/validators');
-const { sendEmail, emailTemplates } = require('../utils/emailService');
 const { createClient } = require('@supabase/supabase-js');
 require('../config/env');
 
@@ -28,59 +27,94 @@ const verifySupabaseAccessToken = async (accessToken) => {
   return data.user;
 };
 
+const createSupabaseAdminClient = () => {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!supabaseUrl || !serviceRoleKey || serviceRoleKey.startsWith('sb_publishable_')) {
+    const error = new Error(
+      'User creation needs SUPABASE_SERVICE_ROLE_KEY set to a Supabase secret key in backend/.env'
+    );
+    error.statusCode = 503;
+    throw error;
+  }
+
+  return createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+};
+
 const authService = {
   async register(userData) {
-    try {
-      // Validate email
-      if (!validateEmail(userData.email)) {
-        throw new Error('Invalid email format');
-      }
+    const email = String(userData.email || '').trim().toLowerCase();
+    const firstName = String(userData.first_name || '').trim();
+    const lastName = String(userData.last_name || '').trim();
 
-      // Validate password
-      if (!validatePassword(userData.password)) {
-        throw new Error(
-          'Password must be at least 8 characters with uppercase, lowercase, and number'
-        );
-      }
+    if (!validateEmail(email)) {
+      throw new Error('Invalid email format');
+    }
 
-      // Check if user exists
-      const existingUser = await User.findOne({ where: { email: userData.email } });
-      if (existingUser) {
-        throw new Error('Email already registered');
-      }
-
-      // Hash password
-      const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash(userData.password, salt);
-
-      // Create user
-      const user = await User.create({
-        first_name: userData.first_name,
-        last_name: userData.last_name,
-        email: userData.email,
-        password: hashedPassword,
-        phone: userData.phone || null,
-        department: userData.department || null,
-        role: 'user' // Default role
-      });
-
-      // Send welcome email
-      await sendEmail(
-        user.email,
-        'Welcome to File Management System',
-        emailTemplates.welcomeUser(user.first_name)
+    if (!validatePassword(userData.password)) {
+      throw new Error(
+        'Password must be at least 8 characters with uppercase, lowercase, and number'
       );
+    }
 
-      return {
-        id: user.id,
-        email: user.email,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        role: user.role
-      };
-    } catch (error) {
+    if (!firstName || !lastName) {
+      throw new Error('First name and last name are required');
+    }
+
+    const existingUser = await User.findOne({ where: { email } });
+    if (existingUser && !existingUser.is_active) {
+      const error = new Error('This application account is deactivated');
+      error.statusCode = 403;
       throw error;
     }
+
+    const supabaseAdmin = createSupabaseAdminClient();
+    const { data, error: supabaseError } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password: userData.password,
+      email_confirm: true,
+      user_metadata: { first_name: firstName, last_name: lastName }
+    });
+
+    if (supabaseError || !data.user) {
+      const error = new Error(supabaseError?.message || 'Supabase could not create the user');
+      error.statusCode =
+        supabaseError?.code === 'email_exists' || /already registered|already exists/i.test(error.message)
+          ? 409
+          : 400;
+      throw error;
+    }
+
+    let user = existingUser;
+    try {
+      if (!user) {
+        const hashedPassword = await bcrypt.hash(userData.password, 10);
+        user = await User.create({
+          first_name: firstName,
+          last_name: lastName,
+          email,
+          password: hashedPassword,
+          phone: userData.phone || null,
+          department: userData.department || null,
+          role: 'user',
+          is_active: true
+        });
+      }
+    } catch (databaseError) {
+      await supabaseAdmin.auth.admin.deleteUser(data.user.id);
+      throw databaseError;
+    }
+
+    return {
+      id: user.id,
+      email: user.email,
+      first_name: user.first_name,
+      last_name: user.last_name,
+      role: user.role
+    };
   },
 
   async login(email, password) {
