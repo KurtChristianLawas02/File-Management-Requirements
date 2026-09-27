@@ -5,6 +5,7 @@ const { authMiddleware, adminOnly } = require('../middleware/auth');
 
 // Public routes
 router.post('/login', authController.login);
+router.post('/supabase', authController.loginWithSupabase);
 
 // Protected routes
 router.post('/register', authMiddleware, adminOnly, authController.register);

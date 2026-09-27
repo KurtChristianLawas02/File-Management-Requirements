@@ -31,6 +31,24 @@ const authController = {
     }
   },
 
+  async loginWithSupabase(req, res, next) {
+    try {
+      const { accessToken } = req.body;
+
+      if (!accessToken) {
+        return res.status(400).json({ message: 'Supabase access token is required' });
+      }
+
+      const result = await authService.loginWithSupabase(accessToken);
+      res.status(200).json({
+        message: 'Login successful',
+        data: result
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   async changePassword(req, res, next) {
     try {
       const { oldPassword, newPassword } = req.body;

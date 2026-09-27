@@ -3,6 +3,30 @@ const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 const { validateEmail, validatePassword } = require('../utils/validators');
 const { sendEmail, emailTemplates } = require('../utils/emailService');
+const { createClient } = require('@supabase/supabase-js');
+require('../config/env');
+
+const verifySupabaseAccessToken = async (accessToken) => {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error('Supabase server configuration is missing');
+  }
+
+  const supabase = createClient(supabaseUrl, supabaseKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  const { data, error } = await supabase.auth.getUser(accessToken);
+
+  if (error || !data.user?.email) {
+    const authError = new Error('Invalid or expired Supabase session');
+    authError.statusCode = 401;
+    throw authError;
+  }
+
+  return data.user;
+};
 
 const authService = {
   async register(userData) {
@@ -108,6 +132,41 @@ const authService = {
     } catch (error) {
       throw error;
     }
+  },
+
+  async loginWithSupabase(accessToken) {
+    const authUser = await verifySupabaseAccessToken(accessToken);
+    const user = await User.findOne({
+      where: { email: authUser.email.toLowerCase(), is_active: true }
+    });
+
+    if (!user) {
+      const error = new Error('No active application account is linked to this Supabase email');
+      error.statusCode = 403;
+      throw error;
+    }
+
+    user.last_login = new Date();
+    await user.save();
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: process.env.JWT_EXPIRE || '7d' }
+    );
+
+    return {
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        role: user.role,
+        phone: user.phone,
+        department: user.department
+      }
+    };
   },
 
   async changePassword(userId, oldPassword, newPassword) {

@@ -145,6 +145,7 @@ file-management-system/
    Edit `.env` and configure:
    - Database credentials
    - JWT secret
+   - `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for login verification
    - Email settings (optional)
 
 4. **Initialize database**
@@ -179,7 +180,11 @@ file-management-system/
    ```bash
    cp .env.example .env
    ```
-   Ensure `REACT_APP_API_URL` matches your backend URL.
+   Set `REACT_APP_API_URL`, `REACT_APP_SUPABASE_URL`, and `REACT_APP_SUPABASE_PUBLISHABLE_KEY`.
+   Add each person who needs access to Supabase Authentication and to the application `users`
+   table with the same email address. The application profile and role remain in MySQL; a
+   Supabase login without a matching active MySQL user is denied. Confirm the Supabase user
+   email before signing in if email confirmation is enabled.
 
 4. **Start development server**
    ```bash

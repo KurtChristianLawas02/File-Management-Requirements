@@ -1,4 +1,5 @@
 import React, { createContext, useState, useEffect } from 'react';
+import { supabase } from '../utils/supabase';
 
 export const AuthContext = createContext();
 
@@ -26,6 +27,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    supabase.auth.signOut();
     setUser(null);
     setToken(null);
     localStorage.removeItem('user');

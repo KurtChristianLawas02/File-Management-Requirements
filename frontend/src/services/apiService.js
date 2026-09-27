@@ -3,6 +3,7 @@ import apiClient from './api';
 export const authService = {
   register: (data) => apiClient.post('/auth/register', data),
   login: (email, password) => apiClient.post('/auth/login', { email, password }),
+  loginWithSupabase: (accessToken) => apiClient.post('/auth/supabase', { accessToken }),
   changePassword: (data) => apiClient.put('/auth/change-password', data),
   resetPassword: (data) => apiClient.post('/auth/reset-password', data)
 };

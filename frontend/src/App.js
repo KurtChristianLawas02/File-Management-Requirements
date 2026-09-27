@@ -13,6 +13,7 @@ import UserRequirements from './pages/UserRequirements';
 import UserUploads from './pages/UserUploads';
 import UserNotifications from './pages/UserNotifications';
 import Settings from './pages/Settings';
+import Landing from './pages/Landing';
 import './styles/index.css';
 import { useAuth } from './hooks/useAuth';
 
@@ -28,7 +29,7 @@ const HomeRedirect = () => {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Landing />;
   }
 
   return <Navigate to={user.role === 'admin' ? '/admin/dashboard' : '/user/dashboard'} replace />;
